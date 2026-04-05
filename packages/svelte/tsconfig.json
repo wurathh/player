@@ -1,0 +1,13 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "allowJs": true,
+    "checkJs": true,
+    "baseUrl": ".",
+    "paths": {
+      "@wurathh/player-core": ["../core/dist/index.d.ts"]
+    },
+    "types": ["svelte"]
+  },
+  "include": ["src/**/*"]
+}

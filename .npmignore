@@ -1,0 +1,12 @@
+node_modules/
+packages/*/node_modules/
+.git/
+.github/
+.idea/
+.vscode/
+.codex
+coverage/
+.nyc_output/
+*.log
+.DS_Store
+Thumbs.db

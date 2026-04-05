@@ -1,0 +1,238 @@
+.wplyr-loading-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: var(--wplyr-user-z-overlay, var(--wplyr-z-overlay, 10));
+  pointer-events: none;
+}
+
+.wplyr-spinner {
+  width: var(--wplyr-user-spinner-size, var(--wplyr-spinner-size, 48px));
+  height: var(--wplyr-user-spinner-size, var(--wplyr-spinner-size, 48px));
+}
+
+.wplyr-spinner-circle {
+  width: 100%;
+  height: 100%;
+  border: var(--wplyr-user-spinner-border-width, var(--wplyr-spinner-border-width, 3px)) solid
+    var(--wplyr-user-spinner-track, var(--wplyr-spinner-track, rgba(255, 255, 255, 0.1)));
+  border-top-color: var(--wplyr-user-spinner-fill, var(--wplyr-spinner-fill, #ff4d4d));
+  border-radius: var(--wplyr-user-spinner-radius, var(--wplyr-spinner-radius, 50%));
+  animation: wplyr-spin 0.8s linear infinite;
+}
+
+@keyframes wplyr-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.wplyr-error-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: transparent;
+  z-index: var(--wplyr-user-z-menu, var(--wplyr-z-menu, 30));
+  pointer-events: none;
+}
+
+.wplyr-error-content {
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: var(--wplyr-user-error-pad, var(--wplyr-error-pad, 20px 12px));
+  text-align: center;
+  background-color: var(--wplyr-user-error-bg, var(--wplyr-error-bg, rgba(15, 15, 15, 0.85)));
+  backdrop-filter: var(--wplyr-user-blur-md, var(--wplyr-blur-md, blur(12px)));
+  border-radius: var(--wplyr-user-error-radius, var(--wplyr-error-radius, 16px));
+  border: var(
+    --wplyr-user-error-border,
+    var(--wplyr-error-border, 1px solid rgba(255, 255, 255, 0.08))
+  );
+  box-shadow: var(
+    --wplyr-user-error-shadow,
+    var(--wplyr-error-shadow, 0 8px 32px rgba(0, 0, 0, 0.4))
+  );
+  max-width: var(--wplyr-user-error-max-width, var(--wplyr-error-max-width, 280px));
+}
+
+.wplyr-error-icon {
+  display: block;
+  flex: 0 0 auto;
+  width: var(--wplyr-user-error-icon-size, var(--wplyr-error-icon-size, clamp(40px, 5vw, 58px)));
+  height: var(--wplyr-user-error-icon-size, var(--wplyr-error-icon-size, clamp(40px, 5vw, 58px)));
+  margin-bottom: var(
+    --wplyr-user-error-icon-margin-bottom,
+    var(--wplyr-error-icon-margin-bottom, clamp(12px, 1.8vw, 16px))
+  );
+  color: var(--wplyr-user-clr-error, var(--wplyr-clr-error, #f87171));
+}
+
+.wplyr-error-title {
+  margin: 0 0 var(--wplyr-user-sp-xs, var(--wplyr-sp-xs, 4px)) 0;
+  font-size: var(--wplyr-user-fs-xl, var(--wplyr-fs-xl, 16px));
+  font-weight: var(--wplyr-user-fw-bold, var(--wplyr-fw-bold, 700));
+  color: var(--wplyr-user-clr-text-primary, var(--wplyr-clr-text-primary, #ffffff));
+  line-height: var(
+    --wplyr-user-error-title-line-height,
+    var(--wplyr-error-title-line-height, 1.3)
+  );
+}
+
+.wplyr-error-message {
+  margin: 0 0 var(--wplyr-user-sp-xl, var(--wplyr-sp-xl, 20px)) 0;
+  font-size: var(--wplyr-user-fs-md, var(--wplyr-fs-md, 13px));
+  line-height: var(
+    --wplyr-user-error-message-line-height,
+    var(--wplyr-error-message-line-height, 1.5)
+  );
+  color: var(
+    --wplyr-user-clr-text-secondary,
+    var(--wplyr-clr-text-secondary, rgba(255, 255, 255, 0.7))
+  );
+  max-width: var(
+    --wplyr-user-error-message-max-width,
+    var(--wplyr-error-message-max-width, 240px)
+  );
+}
+
+.wplyr-retry-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--wplyr-user-sp-sm, var(--wplyr-sp-sm, 8px));
+  padding: var(--wplyr-user-retry-pad, var(--wplyr-retry-pad, 10px 16px));
+  background-color: var(--wplyr-user-retry-bg, var(--wplyr-retry-bg, #ff4d4d));
+  color: var(--wplyr-user-retry-color, var(--wplyr-retry-color, #fff));
+  border: none;
+  border-radius: var(--wplyr-user-retry-radius, var(--wplyr-retry-radius, 16px));
+  font-size: var(--wplyr-user-fs-md, var(--wplyr-fs-md, 13px));
+  font-weight: var(--wplyr-user-fw-bold, var(--wplyr-fw-bold, 700));
+  cursor: pointer;
+  transition: all var(--wplyr-user-dur-fast, var(--wplyr-dur-fast, 150ms))
+    var(--wplyr-user-ease, var(--wplyr-ease, cubic-bezier(0.4, 0, 0.2, 1)));
+}
+
+.wplyr-retry-button:hover {
+  background-color: var(
+    --wplyr-user-retry-hover-bg,
+    var(--wplyr-retry-hover-bg, #d43f3f)
+  );
+}
+
+.wplyr-retry-button:focus-visible {
+  outline: var(--wplyr-user-focus-width, var(--wplyr-focus-width, 2px))
+    var(--wplyr-user-focus-style, var(--wplyr-focus-style, solid))
+    var(--wplyr-user-focus-color, var(--wplyr-focus-color, #fff));
+  outline-offset: var(--wplyr-user-focus-offset, var(--wplyr-focus-offset, 2px));
+}
+
+.wplyr-retry-button svg {
+  width: var(--wplyr-user-retry-icon-size, var(--wplyr-retry-icon-size, 18px));
+  height: var(--wplyr-user-retry-icon-size, var(--wplyr-retry-icon-size, 18px));
+}
+
+.wplyr-big-play-button {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: var(--wplyr-user-play-size, var(--wplyr-play-size, 56px));
+  height: var(--wplyr-user-play-size, var(--wplyr-play-size, 56px));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: var(--wplyr-user-big-play-bg, var(--wplyr-big-play-bg, #ff4d4d));
+  border: none;
+  border-radius: var(
+    --wplyr-user-big-play-radius,
+    var(--wplyr-big-play-radius, 50%)
+  );
+  cursor: pointer;
+  z-index: var(--wplyr-user-z-overlay, var(--wplyr-z-overlay, 10));
+  transition: all var(--wplyr-user-dur-normal, var(--wplyr-dur-normal, 250ms))
+    var(--wplyr-user-ease, var(--wplyr-ease, cubic-bezier(0.4, 0, 0.2, 1)));
+  box-shadow: var(--wplyr-user-shadow-md, var(--wplyr-shadow-md, 0 4px 24px rgba(0, 0, 0, 0.4)));
+}
+
+.wplyr-big-play-button:hover {
+  background-color: var(
+    --wplyr-user-big-play-hover-bg,
+    var(--wplyr-big-play-hover-bg, #d43f3f)
+  );
+}
+
+.wplyr-big-play-button:active {
+  transform: translate(-50%, -50%);
+}
+
+.wplyr-big-play-button:focus-visible {
+  outline: var(
+      --wplyr-user-big-play-focus-width,
+      var(--wplyr-big-play-focus-width, 3px)
+    ) var(--wplyr-user-focus-style, var(--wplyr-focus-style, solid))
+    var(--wplyr-user-focus-color, var(--wplyr-focus-color, #fff));
+  outline-offset: var(
+    --wplyr-user-big-play-focus-offset,
+    var(--wplyr-big-play-focus-offset, 4px)
+  );
+}
+
+.wplyr-big-play-button svg {
+  width: var(--wplyr-user-big-play-icon-size, var(--wplyr-big-play-icon-size, 24px));
+  height: var(--wplyr-user-big-play-icon-size, var(--wplyr-big-play-icon-size, 24px));
+  margin-left: var(
+    --wplyr-user-big-play-icon-offset-x,
+    var(--wplyr-big-play-icon-offset-x, 3px)
+  );
+  color: var(--wplyr-user-big-play-icon-color, var(--wplyr-big-play-icon-color, #fff));
+}
+
+.wplyr-double-tap-overlay {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: var(
+    --wplyr-user-double-tap-overlay-width,
+    var(--wplyr-double-tap-overlay-width, 40%)
+  );
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: var(--wplyr-user-z-overlay, var(--wplyr-z-overlay, 10));
+  color: var(--wplyr-user-clr-white, var(--wplyr-clr-white, #fff));
+  font-weight: var(--wplyr-user-fw-bold, var(--wplyr-fw-bold, 700));
+  opacity: 0;
+  user-select: none;
+  pointer-events: none;
+  transition: var(
+    --wplyr-user-double-tap-transition,
+    var(--wplyr-double-tap-transition, opacity 0.2s ease)
+  );
+}
+
+.wplyr-double-tap-overlay.wplyr-animate {
+  animation: wplyr-fade-zoom 0.5s ease-out forwards;
+}
+
+@keyframes wplyr-fade-zoom {
+  0% {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+
+  50% {
+    opacity: 1;
+    transform: scale(1.1);
+  }
+
+  100% {
+    opacity: 0;
+    transform: scale(1.2);
+  }
+}

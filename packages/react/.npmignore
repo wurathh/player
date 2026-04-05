@@ -1,0 +1,7 @@
+src/
+node_modules/
+rollup.config.mjs
+tsconfig.json
+*.log
+.DS_Store
+Thumbs.db

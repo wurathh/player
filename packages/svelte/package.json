@@ -1,0 +1,70 @@
+{
+  "name": "@wurathh/player-svelte",
+  "version": "1.0.0",
+  "description": "Svelte wrapper for @wurathh/player-core.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/wurathh/player.git",
+    "directory": "packages/svelte"
+  },
+  "homepage": "https://github.com/wurathh/player/tree/main/packages/svelte",
+  "bugs": {
+    "url": "https://github.com/wurathh/player/issues"
+  },
+  "keywords": [
+    "video-player",
+    "svelte",
+    "media-player",
+    "typescript",
+    "wplayer"
+  ],
+  "type": "module",
+  "svelte": "./src/index.js",
+  "sideEffects": [
+    "./styles.css"
+  ],
+  "files": [
+    "src",
+    "styles.css",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
+  "types": "./src/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./src/index.d.ts",
+      "svelte": "./src/index.js",
+      "default": "./src/index.js"
+    },
+    "./styles.css": "./styles.css"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "bun run build:deps && bun run build:package",
+    "build:deps": "cd ../core && bun run build",
+    "build:package": "bun run typecheck:package",
+    "prepublishOnly": "bun run typecheck",
+    "typecheck": "bun run typecheck:deps && bun run typecheck:package",
+    "typecheck:deps": "cd ../core && bun run build",
+    "typecheck:package": "svelte-check --tsconfig ./tsconfig.json",
+    "fmt": "oxfmt",
+    "lint": "oxlint --fix"
+  },
+  "dependencies": {
+    "@wurathh/player-core": "^1.0.0"
+  },
+  "peerDependencies": {
+    "svelte": "^4.2.0 || ^5.0.0"
+  },
+  "devDependencies": {
+    "oxfmt": "^0.43.0",
+    "oxlint": "^1.58.0",
+    "svelte": "^5.39.3",
+    "svelte-check": "^4.3.1",
+    "typescript": "^6.0.2"
+  }
+}

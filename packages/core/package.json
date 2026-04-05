@@ -1,0 +1,93 @@
+{
+  "name": "@wurathh/player-core",
+  "version": "1.0.0",
+  "description": "A modern, feature-rich vanilla TypeScript video player with HLS, subtitles, theming, and built-in i18n.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/wurathh/player.git",
+    "directory": "packages/core"
+  },
+  "homepage": "https://github.com/wurathh/player/tree/main/packages/core",
+  "bugs": {
+    "url": "https://github.com/wurathh/player/issues"
+  },
+  "keywords": [
+    "video-player",
+    "player",
+    "typescript",
+    "vanilla",
+    "hls",
+    "subtitles",
+    "captions",
+    "media-player",
+    "html5-video",
+    "i18n"
+  ],
+  "style": "./dist/wplyr.css",
+  "files": [
+    "dist",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
+  "type": "module",
+  "sideEffects": [
+    "**/*.css",
+    "**/*.scss"
+  ],
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "require": "./dist/index.cjs",
+      "default": "./dist/index.js"
+    },
+    "./hls": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/hls.js",
+      "require": "./dist/hls.cjs",
+      "default": "./dist/hls.js"
+    },
+    "./types": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.d.ts"
+    },
+    "./styles.css": "./dist/wplyr.css"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "rimraf dist && NODE_ENV=production rollup -c",
+    "dev": "rollup -c -w",
+    "prepublishOnly": "bun run build && bun run typecheck",
+    "test": "bun test",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "fmt": "oxfmt",
+    "lint": "oxlint --fix"
+  },
+  "dependencies": {
+    "hls.js": "^1.6.15"
+  },
+  "devDependencies": {
+    "@rollup/plugin-commonjs": "^29.0.2",
+    "@rollup/plugin-node-resolve": "^16.0.3",
+    "@rollup/plugin-terser": "^1.0.0",
+    "@rollup/plugin-typescript": "^12.3.0",
+    "oxc-minify": "^0.123.0",
+    "oxfmt": "^0.43.0",
+    "oxlint": "^1.58.0",
+    "rimraf": "^6.1.3",
+    "rollup": "^4.60.1",
+    "rollup-plugin-dts": "^6.4.1",
+    "rollup-plugin-peer-deps-external": "^2.2.4",
+    "rollup-plugin-postcss": "^4.0.2",
+    "sass": "^1.99.0",
+    "tslib": "^2.8.1",
+    "typescript": "^6.0.2"
+  }
+}

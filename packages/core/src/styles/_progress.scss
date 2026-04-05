@@ -1,0 +1,166 @@
+.wplyr-progress-bar {
+  position: relative;
+  height: var(
+    --wplyr-user-progress-container-height,
+    var(--wplyr-progress-container-height, 24px)
+  );
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  touch-action: none;
+}
+
+.wplyr-progress-bar:focus-visible {
+  outline: var(--wplyr-user-focus-width, var(--wplyr-focus-width, 2px))
+    var(--wplyr-user-focus-style, var(--wplyr-focus-style, solid))
+    var(--wplyr-user-focus-color, var(--wplyr-focus-color, #ff4d4d));
+  outline-offset: var(--wplyr-user-focus-offset, var(--wplyr-focus-offset, 4px));
+  border-radius: var(--wplyr-user-rad-sm, var(--wplyr-rad-sm, 8px));
+}
+
+.wplyr-progress-bar:hover .wplyr-progress-track,
+.wplyr-progress-bar.wplyr-dragging .wplyr-progress-track {
+  height: var(
+    --wplyr-user-progress-track-hover-height,
+    var(--wplyr-progress-track-hover-height, 7px)
+  );
+}
+
+.wplyr-progress-bar:hover .wplyr-progress-thumb,
+.wplyr-progress-bar.wplyr-dragging .wplyr-progress-thumb {
+  transform: translate(-50%, -50%) scale(1);
+}
+
+.wplyr-progress-bar.wplyr-dragging .wplyr-progress-fill {
+  transition: none;
+}
+
+.wplyr-progress-bar.wplyr-dragging .wplyr-progress-thumb {
+  transition: transform var(--wplyr-user-dur-fast, var(--wplyr-dur-fast, 150ms))
+    var(--wplyr-user-ease, var(--wplyr-ease, cubic-bezier(0.4, 0, 0.2, 1)));
+}
+
+.wplyr-progress-track {
+  position: relative;
+  width: 100%;
+  height: var(--wplyr-user-progress-track-height, var(--wplyr-progress-track-height, 5px));
+  background-color: var(
+    --wplyr-user-progress-track-bg,
+    var(--wplyr-progress-track-bg, rgba(255, 255, 255, 0.15))
+  );
+  border-radius: var(
+    --wplyr-user-progress-track-radius,
+    var(--wplyr-progress-track-radius, 99px)
+  );
+  overflow: visible;
+  transition: height var(--wplyr-user-dur-fast, var(--wplyr-dur-fast, 150ms))
+    var(--wplyr-user-ease, var(--wplyr-ease, cubic-bezier(0.4, 0, 0.2, 1)));
+}
+
+.wplyr-progress-track-inner,
+.wplyr-volume-track-inner {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.wplyr-progress-buffered {
+  position: absolute;
+  inset: 0;
+  width: 0;
+  background-color: var(
+    --wplyr-user-progress-buffered-bg,
+    var(--wplyr-progress-buffered-bg, rgba(255, 255, 255, 0.3))
+  );
+  border-radius: inherit;
+  z-index: 1;
+}
+
+.wplyr-progress-fill {
+  position: absolute;
+  inset: 0;
+  width: 0;
+  background-color: var(
+    --wplyr-user-progress-filled-bg,
+    var(--wplyr-progress-filled-bg, #ff4d4d)
+  );
+  border-radius: inherit;
+  z-index: 2;
+}
+
+.wplyr-progress-thumb {
+  position: absolute;
+  top: 50%;
+  width: var(--wplyr-user-progress-thumb-size, var(--wplyr-progress-thumb-size, 14px));
+  height: var(--wplyr-user-progress-thumb-size, var(--wplyr-progress-thumb-size, 14px));
+  background-color: var(
+    --wplyr-user-progress-thumb-bg,
+    var(--wplyr-progress-thumb-bg, #ff4d4d)
+  );
+  border-radius: var(
+    --wplyr-user-progress-thumb-radius,
+    var(--wplyr-progress-thumb-radius, 50%)
+  );
+  transform: translate(-50%, -50%) scale(1);
+  transition: transform var(--wplyr-user-dur-fast, var(--wplyr-dur-fast, 150ms))
+    var(--wplyr-user-ease, var(--wplyr-ease, cubic-bezier(0.4, 0, 0.2, 1)));
+  box-shadow: var(
+    --wplyr-user-progress-thumb-shadow,
+    var(--wplyr-progress-thumb-shadow, 0 0 8px rgba(0, 0, 0, 0.4))
+  );
+  z-index: 2;
+  pointer-events: none;
+}
+
+.wplyr-chapter-marker {
+  position: absolute;
+  top: 50%;
+  width: var(--wplyr-user-marker-width, var(--wplyr-marker-width, 3px));
+  height: var(--wplyr-user-marker-height, var(--wplyr-marker-height, 12px));
+  background-color: var(--wplyr-user-marker-color, var(--wplyr-marker-color, #fff));
+  border-radius: var(--wplyr-user-rad-full, var(--wplyr-rad-full, 9999px));
+  transform: translate(-50%, -50%);
+  opacity: 0.7;
+  z-index: 2;
+}
+
+.wplyr-hover-preview {
+  position: absolute;
+  bottom: var(--wplyr-user-hover-preview-bottom, var(--wplyr-hover-preview-bottom, 32px));
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--wplyr-user-sp-xs, var(--wplyr-sp-xs, 4px));
+  pointer-events: none;
+}
+
+.wplyr-thumbnail-preview {
+  border-radius: var(--wplyr-user-rad-md, var(--wplyr-rad-md, 12px));
+  box-shadow: var(--wplyr-user-shadow-lg, var(--wplyr-shadow-lg, 0 8px 32px rgba(0, 0, 0, 0.4)));
+  border: var(
+    --wplyr-user-thumbnail-border,
+    var(--wplyr-thumbnail-border, 2px solid rgba(255, 255, 255, 0.08))
+  );
+}
+
+.wplyr-hover-time {
+  padding: var(--wplyr-user-sp-xs, var(--wplyr-sp-xs, 4px))
+    var(--wplyr-user-sp-sm, var(--wplyr-sp-sm, 8px));
+  font-size: var(--wplyr-user-fs-sm, var(--wplyr-fs-sm, 12px));
+  font-weight: var(--wplyr-user-fw-semibold, var(--wplyr-fw-semibold, 600));
+  color: var(--wplyr-user-clr-text-primary, var(--wplyr-clr-text-primary, #ffffff));
+  background-color: var(
+    --wplyr-user-hover-time-bg,
+    var(--wplyr-hover-time-bg, rgba(0, 0, 0, 0.7))
+  );
+  border-radius: var(--wplyr-user-rad-sm, var(--wplyr-rad-sm, 8px));
+  backdrop-filter: var(--wplyr-user-blur-sm, var(--wplyr-blur-sm, blur(8px)));
+  border: var(
+    --wplyr-user-hover-time-border,
+    var(--wplyr-hover-time-border, 1px solid rgba(255, 255, 255, 0.08))
+  );
+}

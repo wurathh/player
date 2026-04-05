@@ -1,0 +1,85 @@
+{
+  "name": "@wurathh/player",
+  "version": "1.0.0",
+  "description": "React wrapper for @wurathh/player-core.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/wurathh/player.git",
+    "directory": "packages/react"
+  },
+  "homepage": "https://github.com/wurathh/player/tree/main/packages/react",
+  "bugs": {
+    "url": "https://github.com/wurathh/player/issues"
+  },
+  "keywords": [
+    "video-player",
+    "react",
+    "media-player",
+    "typescript",
+    "wplayer"
+  ],
+  "type": "module",
+  "sideEffects": [
+    "./styles.css"
+  ],
+  "files": [
+    "dist",
+    "styles.css",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "require": "./dist/index.cjs",
+      "default": "./dist/index.js"
+    },
+    "./styles.css": "./styles.css"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "bun run build:deps && bun run build:package",
+    "build:deps": "cd ../core && bun run build",
+    "build:package": "rimraf dist && NODE_ENV=production rollup -c",
+    "dev": "rollup -c -w",
+    "prepublishOnly": "bun run build && bun run typecheck",
+    "typecheck": "bun run typecheck:deps && bun run typecheck:package",
+    "typecheck:deps": "cd ../core && bun run build",
+    "typecheck:package": "tsc -p tsconfig.json --noEmit",
+    "fmt": "oxfmt",
+    "lint": "oxlint --fix"
+  },
+  "dependencies": {
+    "@wurathh/player-core": "^1.0.0"
+  },
+  "peerDependencies": {
+    "react": "^18.3.0 || ^19.0.0",
+    "react-dom": "^18.3.0 || ^19.0.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.2.2",
+    "@types/react-dom": "^19.2.2",
+    "@rollup/plugin-commonjs": "^29.0.2",
+    "@rollup/plugin-node-resolve": "^16.0.3",
+    "@rollup/plugin-terser": "^1.0.0",
+    "@rollup/plugin-typescript": "^12.3.0",
+    "oxfmt": "^0.43.0",
+    "oxlint": "^1.58.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "rimraf": "^6.1.3",
+    "rollup": "^4.60.1",
+    "rollup-plugin-dts": "^6.4.1",
+    "rollup-plugin-peer-deps-external": "^2.2.4",
+    "tslib": "^2.8.1",
+    "typescript": "^6.0.2"
+  }
+}
