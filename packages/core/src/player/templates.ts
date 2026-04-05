@@ -63,7 +63,7 @@ export function renderPlayerTemplate({
   const safeAspectRatio = escapeAttribute(aspectRatio);
 
   return `
-<img class="wplyr-poster" src="${safePoster}" alt="" data-ref="poster"${poster ? "" : ' style="display:none"'}>
+<img class="wplyr-poster" src="${safePoster}" alt="" data-ref="poster" style="display:none">
 <video class="wplyr-video"${playsinline ? " playsinline" : ""} preload="metadata" data-ref="video" style="aspect-ratio:${safeAspectRatio}">
 	<track kind="captions" src="data:text/vtt;base64,V0VCVlRUCg==" label="Captions">
 	${subtitles.map((track) => `<track kind="subtitles" src="${escapeAttribute(track.src)}" srclang="${escapeAttribute(track.srcLang)}" label="${escapeAttribute(track.label)}" data-generated-subtitle="true">`).join("")}
@@ -97,7 +97,7 @@ export function renderPlayerTemplate({
 				<div class="wplyr-progress-thumb" data-ref="progressThumb"></div>
 			</div>
 			<div class="wplyr-hover-preview" data-ref="hoverPreview" style="display:none">
-				<div class="wplyr-thumbnail-preview" data-ref="thumbPreview"${thumbnailPreview ? "" : ' style="display:none"'}></div>
+				<div class="wplyr-thumbnail-preview" data-ref="thumbPreview" style="display:none"></div>
 				<div class="wplyr-hover-time" data-ref="hoverTime"></div>
 			</div>
 		</div>

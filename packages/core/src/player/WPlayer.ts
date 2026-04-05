@@ -228,6 +228,10 @@ export class WPlayer {
   private _progressHovering = false;
   private _hoverPosition = 0;
   private _hoverTime = 0;
+  private _posterLoaded = false;
+  private _thumbnailPreviewLoaded = false;
+  private _thumbnailPreviewImage: HTMLImageElement | null = null;
+  private _thumbnailPreviewRequestId = 0;
   private _rafId: number | null = null;
   private _cleanups: PlayerCleanup[] = [];
   private _lastCtStr: string | null = null;
@@ -596,6 +600,8 @@ export class WPlayer {
     }
 
     this._applyControlVisibility();
+    this._syncPosterElement();
+    this._syncThumbnailPreviewElement();
   }
 
   private _refreshLocalizedUI(): void {
@@ -677,11 +683,17 @@ export class WPlayer {
 
     if (this._poster) {
       if (posterEl.getAttribute("src") !== this._poster) {
+        this._setPosterLoaded(false);
         posterEl.setAttribute("src", this._poster);
+      }
+
+      if (posterEl.complete) {
+        this._setPosterLoaded(posterEl.naturalWidth > 0);
       }
       return;
     }
 
+    this._setPosterLoaded(false);
     posterEl.removeAttribute("src");
     posterEl.style.display = "none";
   }
@@ -725,15 +737,98 @@ export class WPlayer {
     }
 
     if (this._thumbnailPreview) {
-      previewEl.style.display = "";
+      this._setThumbnailPreviewLoaded(false);
+      previewEl.style.backgroundImage = "";
+      previewEl.style.backgroundPosition = "";
+      previewEl.style.width = "";
+      previewEl.style.height = "";
+      this._preloadThumbnailPreview();
       return;
     }
 
+    this._clearThumbnailPreviewPreload();
+    this._setThumbnailPreviewLoaded(false);
     previewEl.style.display = "none";
     previewEl.style.backgroundImage = "";
     previewEl.style.backgroundPosition = "";
     previewEl.style.width = "";
     previewEl.style.height = "";
+  }
+
+  private _setPosterLoaded(isLoaded: boolean): void {
+    if (this._posterLoaded === isLoaded) {
+      return;
+    }
+
+    this._posterLoaded = isLoaded;
+    this._updateUI();
+  }
+
+  private _setThumbnailPreviewLoaded(isLoaded: boolean): void {
+    if (this._thumbnailPreviewLoaded === isLoaded) {
+      return;
+    }
+
+    this._thumbnailPreviewLoaded = isLoaded;
+
+    if (this._refs.thumbPreview) {
+      this._refs.thumbPreview.style.display =
+        this._thumbnailPreview && this._thumbnailPreviewLoaded ? "" : "none";
+    }
+  }
+
+  private _clearThumbnailPreviewPreload(): void {
+    this._thumbnailPreviewRequestId += 1;
+
+    if (!this._thumbnailPreviewImage) {
+      return;
+    }
+
+    this._thumbnailPreviewImage.onload = null;
+    this._thumbnailPreviewImage.onerror = null;
+    this._thumbnailPreviewImage = null;
+  }
+
+  private _preloadThumbnailPreview(): void {
+    if (!this._thumbnailPreview) {
+      this._clearThumbnailPreviewPreload();
+      return;
+    }
+
+    this._clearThumbnailPreviewPreload();
+
+    const requestId = this._thumbnailPreviewRequestId;
+    const thumbnailUrl = this._thumbnailPreview.url;
+    const image = new Image();
+    this._thumbnailPreviewImage = image;
+
+    image.onload = () => {
+      if (
+        this._thumbnailPreviewRequestId !== requestId ||
+        this._thumbnailPreview?.url !== thumbnailUrl
+      ) {
+        return;
+      }
+
+      this._setThumbnailPreviewLoaded(image.naturalWidth > 0);
+    };
+
+    image.onerror = () => {
+      if (
+        this._thumbnailPreviewRequestId !== requestId ||
+        this._thumbnailPreview?.url !== thumbnailUrl
+      ) {
+        return;
+      }
+
+      this._setThumbnailPreviewLoaded(false);
+    };
+
+    image.src = thumbnailUrl;
+
+    if (image.complete) {
+      this._setThumbnailPreviewLoaded(image.naturalWidth > 0);
+    }
   }
 
   private _syncSourceElements(): void {
@@ -1531,6 +1626,25 @@ export class WPlayer {
       this._cleanups.push(() => target.removeEventListener(event, listener, options));
     };
 
+    const posterEl = this._refs.poster as HTMLImageElement | undefined;
+    if (posterEl) {
+      listen(posterEl, "load", () => {
+        if (posterEl.getAttribute("src") !== this._poster) {
+          return;
+        }
+
+        this._setPosterLoaded(posterEl.naturalWidth > 0);
+      });
+
+      listen(posterEl, "error", () => {
+        if (posterEl.getAttribute("src") !== this._poster) {
+          return;
+        }
+
+        this._setPosterLoaded(false);
+      });
+    }
+
     click("bigPlay", () => {
       void this.play();
     });
@@ -1678,7 +1792,12 @@ export class WPlayer {
           this._formatNumber(value, options),
         );
 
-        if (this._thumbnailPreview && this._refs.thumbPreview && this._hasFiniteDuration()) {
+        if (
+          this._thumbnailPreview &&
+          this._thumbnailPreviewLoaded &&
+          this._refs.thumbPreview &&
+          this._hasFiniteDuration()
+        ) {
           const position = getThumbnailPosition(
             this._hoverTime,
             this._state.duration,
@@ -3943,7 +4062,10 @@ export class WPlayer {
     }
 
     if (this._refs.poster) {
-      const nextPosterDisplay = !this._hasPlayed || this._showPosterDuringPlayback ? "" : "none";
+      const nextPosterDisplay =
+        this._poster && this._posterLoaded && (!this._hasPlayed || this._showPosterDuringPlayback)
+          ? ""
+          : "none";
       if (this._refs.poster.style.display !== nextPosterDisplay) {
         this._refs.poster.style.display = nextPosterDisplay;
       }
@@ -4490,6 +4612,7 @@ export class WPlayer {
       handlers.clear();
     }
     this._destroyHls();
+    this._clearThumbnailPreviewPreload();
     this._video.pause();
     this._video.removeAttribute("src");
     this._video.load();

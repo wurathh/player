@@ -10,7 +10,7 @@
     },
     "packages/core": {
       "name": "@wurathh/player-core",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "dependencies": {
         "hls.js": "^1.6.15",
       },
@@ -34,7 +34,7 @@
     },
     "packages/react": {
       "name": "@wurathh/player",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "dependencies": {
         "@wurathh/player-core": "workspace:*",
       },
@@ -63,7 +63,7 @@
     },
     "packages/svelte": {
       "name": "@wurathh/player-svelte",
-      "version": "1.0.0",
+      "version": "1.0.2",
       "dependencies": {
         "@wurathh/player-core": "workspace:*",
       },

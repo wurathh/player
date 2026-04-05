@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.0.1] - 2026-04-05
+
+### Changed
+
+- Updated package version and aligned the `@wurathh/player-core` dependency to `^1.0.1`
+
 ## [1.0.0] - 2026-04-05
 
 ### Added

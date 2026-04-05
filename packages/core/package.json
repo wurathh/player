@@ -1,6 +1,6 @@
 {
   "name": "@wurathh/player-core",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "A modern, feature-rich vanilla TypeScript video player with HLS, subtitles, theming, and built-in i18n.",
   "license": "MIT",
   "repository": {

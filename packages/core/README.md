@@ -59,11 +59,11 @@ bun add @wurathh/player-core
 ```html
 <link
   rel="stylesheet"
-  href="https://cdn.jsdelivr.net/npm/@wurathh/player-core@1.0.0/dist/wplyr.css"
+  href="https://cdn.jsdelivr.net/npm/@wurathh/player-core@1.0.1/dist/wplyr.css"
 />
 
 <script type="module">
-  import { WPlayer } from "https://cdn.jsdelivr.net/npm/@wurathh/player-core@1.0.0/dist/index.js";
+  import { WPlayer } from "https://cdn.jsdelivr.net/npm/@wurathh/player-core@1.0.1/dist/index.js";
 
   new WPlayer("#player", {
     src: "https://example.com/video.mp4",
@@ -77,11 +77,11 @@ bun add @wurathh/player-core
 ```html
 <link
   rel="stylesheet"
-  href="https://unpkg.com/@wurathh/player-core@1.0.0/dist/wplyr.css"
+  href="https://unpkg.com/@wurathh/player-core@1.0.1/dist/wplyr.css"
 />
 
 <script type="module">
-  import { WPlayer } from "https://unpkg.com/@wurathh/player-core@1.0.0/dist/index.js";
+  import { WPlayer } from "https://unpkg.com/@wurathh/player-core@1.0.1/dist/index.js";
 
   new WPlayer("#player", {
     src: "https://example.com/video.mp4",
