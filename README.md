@@ -8,9 +8,9 @@ This repository contains the Wurathh player packages:
 
 ## Packages
 
-- [packages/core](/home/wurathh/Desktop/player/core/packages/core)
-- [packages/react](/home/wurathh/Desktop/player/core/packages/react)
-- [packages/svelte](/home/wurathh/Desktop/player/core/packages/svelte)
+- [packages/core](https://github.com/wurathh/player/tree/main/packages/core)
+- [packages/react](https://github.com/wurathh/player/tree/main/packages/react)
+- [packages/svelte](https://github.com/wurathh/player/tree/main/packages/svelte)
 
 ## Development
 
