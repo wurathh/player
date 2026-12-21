@@ -27,6 +27,63 @@ import type {
 import { loadSubtitleCues } from "./subtitles.js";
 import { renderPlayerTemplate, renderSettingsTemplate } from "./templates.js";
 import {
+  findMatchingHlsAudioTrackIndex,
+  findMatchingNativeAudioTrack,
+  getAudioTracksForUI,
+  getNativeAudioTracks,
+  resolveHlsAudioTrackId,
+  resolveNativeAudioTrackId,
+} from "./audio-tracks.js";
+import {
+  createHlsError,
+  createPlaybackExceptionError,
+  createPlayerError,
+  getHlsFatalReason,
+} from "./errors.js";
+import { isDataSaverEnabled, readPersistedState, writePersistedState } from "./persistence.js";
+import {
+  getSettingsFocusableItems,
+  getSettingsFocusRestoreSelector,
+  getSettingsStructureSignature,
+  patchSettingsMenu,
+  type SettingsRenderContext,
+} from "./settings-dom.js";
+import { bindSlider } from "./slider.js";
+import {
+  buildQualitySourcePool,
+  findChapterIndexAtTime,
+  findCueIndexAtTime,
+  getControlVisibilityBreakpoint,
+  getProgressPercentageForTime,
+  getSeekableRange,
+  getSeekBounds,
+  getTimeForProgressPercentage,
+  hasFiniteDuration,
+  isControlVisible,
+  isHlsUrl,
+  resolveAvailableQuality,
+} from "./timeline.js";
+import {
+  BROWSER_ONLY_ERROR_MESSAGE,
+  createPlayerEventRegistry,
+  HLS_MEDIA_RECOVERY_DELAY_MS,
+  HLS_MEDIA_RECOVERY_LIMIT,
+  HLS_NETWORK_RETRY_DELAY_MS,
+  HLS_NETWORK_RETRY_LIMIT,
+  MEDIA_SESSION_ACTIONS,
+  STATE_SAVE_DEBOUNCE_MS,
+  type ControlVisibilityBreakpoint,
+  type ControlVisibilityKey,
+  type EventCapable,
+  type FullscreenDocument,
+  type FullscreenElement,
+  type NativeAudioTrack,
+  type PlayerCleanup,
+  type PlayerEventRegistry,
+  type Translator,
+  type VideoWithPlatformFeatures,
+} from "./types.js";
+import {
   clamp,
   formatRemainingTime,
   formatTime,
@@ -34,7 +91,6 @@ import {
   getAvailableQualities,
   getBufferedPercentage,
   getNextSpeed,
-  getQualityLabel,
   getThumbnailPosition,
   getVideoSourceUrl,
   isValidPlayerKey,
@@ -47,105 +103,6 @@ import {
   type HlsMediaPlaylistLike,
   type HlsRuntimeLike,
 } from "./hls-runtime.js";
-
-interface FullscreenDocument extends Document {
-  webkitFullscreenElement?: Element | null;
-  webkitExitFullscreen?: () => Promise<void> | void;
-}
-
-interface FullscreenElement extends HTMLElement {
-  webkitRequestFullscreen?: () => Promise<void> | void;
-}
-
-interface NativeAudioTrack {
-  enabled: boolean;
-  id?: string;
-  label?: string;
-  language?: string;
-}
-
-interface NativeAudioTrackList extends ArrayLike<NativeAudioTrack> {
-  addEventListener?: (type: string, listener: EventListener) => void;
-  removeEventListener?: (type: string, listener: EventListener) => void;
-}
-
-interface ConnectionInfo {
-  saveData?: boolean;
-  effectiveType?: string;
-}
-
-interface NavigatorWithConnection extends Navigator {
-  connection?: ConnectionInfo;
-  mozConnection?: ConnectionInfo;
-  webkitConnection?: ConnectionInfo;
-}
-
-interface VideoWithPlatformFeatures extends HTMLVideoElement {
-  audioTracks?: NativeAudioTrackList;
-  webkitDisplayingFullscreen?: boolean;
-  webkitEnterFullscreen?: () => void;
-  webkitExitFullscreen?: () => void;
-}
-
-type Translator = ReturnType<typeof createI18n>;
-type PlayerCleanup = () => void;
-type EventCapable = EventTarget & {
-  addEventListener: (
-    type: string,
-    listener: EventListenerOrEventListenerObject,
-    options?: AddEventListenerOptions | boolean,
-  ) => void;
-  removeEventListener: (
-    type: string,
-    listener: EventListenerOrEventListenerObject,
-    options?: EventListenerOptions | boolean,
-  ) => void;
-};
-type PlayerEventRegistry = { [K in WPlayerEventName]: Set<WPlayerEventHandler<K>> };
-type ControlVisibilityKey = "skip" | "volume" | "time" | "settings" | "fullscreen" | "pip" | "live";
-type ControlVisibilityBreakpoint = "base" | "sm" | "md" | "lg" | "xl";
-type PlayerMediaSessionAction = "play" | "pause" | "seekbackward" | "seekforward" | "seekto";
-
-const HLS_NETWORK_RETRY_LIMIT = 3;
-const HLS_NETWORK_RETRY_DELAY_MS = 1000;
-const HLS_MEDIA_RECOVERY_LIMIT = 2;
-const HLS_MEDIA_RECOVERY_DELAY_MS = 1000;
-const STATE_SAVE_DEBOUNCE_MS = 250;
-const MEDIA_SESSION_ACTIONS: PlayerMediaSessionAction[] = [
-  "play",
-  "pause",
-  "seekbackward",
-  "seekforward",
-  "seekto",
-];
-const BROWSER_ONLY_ERROR_MESSAGE = "WPlayer can only be created in a browser environment";
-
-const createPlayerEventRegistry = (): PlayerEventRegistry => ({
-  ready: new Set(),
-  play: new Set(),
-  pause: new Set(),
-  ended: new Set(),
-  sourceChange: new Set(),
-  metadataLoaded: new Set(),
-  loadedData: new Set(),
-  seeked: new Set(),
-  rateChange: new Set(),
-  timeUpdate: new Set(),
-  enterFullscreen: new Set(),
-  exitFullscreen: new Set(),
-  enterPip: new Set(),
-  exitPip: new Set(),
-  volumeChange: new Set(),
-  controlsHidden: new Set(),
-  controlsShown: new Set(),
-  captionsEnabled: new Set(),
-  captionsDisabled: new Set(),
-  subtitleChange: new Set(),
-  audioTrackChange: new Set(),
-  qualityChange: new Set(),
-  speedChange: new Set(),
-  error: new Set(),
-});
 
 export class WPlayer {
   private static _nextInstanceId = 1;
@@ -337,8 +294,7 @@ export class WPlayer {
       duration: 0,
       buffered: null,
       volume:
-        (this._config.persistence.volume ? this._persistedState.volume : undefined) ??
-        (this._muted ? 0 : 1),
+        (this._config.persistence.volume ? this._persistedState.volume : undefined) ?? 1,
       playbackRate: defaultSpeed,
       currentQuality: configuredQuality,
       currentSubtitle: initialSubtitleLanguage,
@@ -473,13 +429,7 @@ export class WPlayer {
     reason: MediaErrorInfo["reason"],
     recoverable: boolean,
   ): MediaErrorInfo {
-    return {
-      code: 0,
-      message,
-      type,
-      reason,
-      recoverable,
-    };
+    return createPlayerError(message, type, reason, recoverable);
   }
 
   private _recordError(error: MediaErrorInfo, showInOverlay = true): void {
@@ -564,7 +514,6 @@ export class WPlayer {
       poster: this._poster,
       subtitles: this._subtitles,
       chapters: this._chapters,
-      thumbnailPreview: this._thumbnailPreview,
       skipTime: this._skipTime,
       formatNumber: (value) => this._formatNumber(value),
       formatTime: (value) => formatTime(value, (timeValue, options) => this._formatNumber(timeValue, options)),
@@ -839,16 +788,7 @@ export class WPlayer {
   }
 
   private _getSeekableRange(): { start: number; end: number } | null {
-    const { seekable } = this._video;
-    if (!seekable || seekable.length === 0) {
-      return null;
-    }
-
-    const index = seekable.length - 1;
-    return {
-      start: seekable.start(index),
-      end: seekable.end(index),
-    };
+    return getSeekableRange(this._video);
   }
 
   private _getLiveEdgeTime(): number | null {
@@ -856,15 +796,7 @@ export class WPlayer {
   }
 
   private _getSeekBounds(): { start: number; end: number } {
-    const seekableRange = this._getSeekableRange();
-    if (seekableRange) {
-      return seekableRange;
-    }
-
-    return {
-      start: 0,
-      end: this._video.duration || 0,
-    };
+    return getSeekBounds(this._video);
   }
 
   private _getSeekWindowDuration(): number {
@@ -878,17 +810,7 @@ export class WPlayer {
   }
 
   private _getTimeForProgressPercentage(percentage: number): number {
-    const clampedPercentage = clamp(percentage, 0, 100);
-    const seekableRange = this._getSeekableRange();
-    if (seekableRange && seekableRange.end > seekableRange.start) {
-      return seekableRange.start + (clampedPercentage / 100) * (seekableRange.end - seekableRange.start);
-    }
-
-    if (!this._hasFiniteDuration()) {
-      return 0;
-    }
-
-    return (clampedPercentage / 100) * this._state.duration;
+    return getTimeForProgressPercentage(this._video, this._state.duration, percentage);
   }
 
   private _restoreFocusAfterErrorOverlay(): void {
@@ -1005,23 +927,11 @@ export class WPlayer {
   }
 
   private _findMatchingHlsAudioTrackIndex(trackId: string | null): number {
-    const audioTracks = this._getHlsAudioTracks();
-    if (audioTracks.length === 0) {
-      return -1;
-    }
-
-    if (trackId === null) {
-      return this._hls?.audioTrack ?? 0;
-    }
-
-    const configuredTrack = this._audioTracks.find((track) => track.id === trackId);
-    return audioTracks.findIndex(
-      (track) =>
-        String(track.id) === trackId ||
-        track.lang === trackId ||
-        track.name === trackId ||
-        (configuredTrack !== undefined &&
-          (track.name === configuredTrack.label || track.lang === configuredTrack.id)),
+    return findMatchingHlsAudioTrackIndex(
+      this._getHlsAudioTracks(),
+      this._audioTracks,
+      trackId,
+      this._hls?.audioTrack ?? 0,
     );
   }
 
@@ -1046,13 +956,7 @@ export class WPlayer {
       return this._state.currentAudioTrack;
     }
 
-    const configuredMatch = this._audioTracks.find(
-      (track) =>
-        track.id === String(activeTrack.id) ||
-        track.id === activeTrack.lang ||
-        track.label === activeTrack.name,
-    );
-    return configuredMatch?.id ?? String(activeTrack.id);
+    return resolveHlsAudioTrackId(this._audioTracks, activeTrack);
   }
 
   private _syncHlsAudioTrackState(): void {
@@ -1072,13 +976,7 @@ export class WPlayer {
       return;
     }
 
-    const configuredMatch = this._audioTracks.find(
-      (track) =>
-        track.id === String(activeTrack.id) ||
-        track.id === activeTrack.lang ||
-        track.label === activeTrack.name,
-    );
-    this._setCurrentAudioTrack(configuredMatch?.id ?? String(activeTrack.id));
+    this._setCurrentAudioTrack(resolveHlsAudioTrackId(this._audioTracks, activeTrack));
 
     if (this._isSettingsOpen) {
       this._renderSettings();
@@ -1099,7 +997,7 @@ export class WPlayer {
   }
 
   private _isHlsUrl(url: string): boolean {
-    return /\.m3u8($|[?#])/i.test(url);
+    return isHlsUrl(url);
   }
 
   private _bindHlsSource(
@@ -1125,11 +1023,15 @@ export class WPlayer {
       this._hlsNetworkRetryCount = 0;
       this._hlsMediaRecoveryCount = 0;
       this._syncHlsQualities(hls);
-      this._updateLiveState(Boolean(data.details.live));
+      this._updateLiveState(Boolean(data?.details?.live));
       this._updateUI();
     });
     hls.on(HlsRuntime.Events.LEVEL_SWITCHED, (_event, data) => {
       if (this._state.currentQuality === null) {
+        return;
+      }
+
+      if (hls.currentLevel !== -1 && data.level !== hls.currentLevel) {
         return;
       }
 
@@ -1224,49 +1126,20 @@ export class WPlayer {
   }
 
   private _getHlsFatalReason(details: string | undefined): MediaErrorInfo["reason"] {
-    return details?.includes("MANIFEST") ? "hls_manifest_error" : "hls_error";
+    return getHlsFatalReason(details);
   }
 
   private _createHlsError(
     message: string,
     type: "network" | "decode" | "source" = "source",
-    reason: MediaErrorInfo["reason"] = type === "network"
-      ? "hls_network_retry_exhausted"
-      : "hls_error",
-    recoverable = type === "network",
+    reason?: MediaErrorInfo["reason"],
+    recoverable?: boolean,
   ): MediaErrorInfo {
-    return this._createPlayerError(message, type, reason, recoverable);
+    return createHlsError(message, type, reason, recoverable);
   }
 
   private _createPlaybackExceptionError(error: DOMException): MediaErrorInfo {
-    if (error.name === "NotAllowedError") {
-      return this._createPlayerError(
-        error.message || "Playback was blocked by browser policy",
-        "source",
-        "playback_not_allowed",
-        true,
-      );
-    }
-
-    if (error.name === "NotSupportedError") {
-      return this._createPlayerError(
-        error.message || "Video format not supported",
-        "source",
-        "source_not_supported",
-        false,
-      );
-    }
-
-    if (error.name === "InvalidStateError") {
-      return this._createPlayerError(
-        error.message || "Video is not ready to play",
-        "source",
-        "invalid_playback_state",
-        true,
-      );
-    }
-
-    return this._createPlayerError(error.message || "Playback failed", "unknown", "unknown", false);
+    return createPlaybackExceptionError(error);
   }
 
   private _destroyHls(): void {
@@ -1803,7 +1676,8 @@ export class WPlayer {
             this._state.duration,
             this._thumbnailPreview,
           );
-          this._refs.thumbPreview.style.backgroundImage = `url(${this._thumbnailPreview.url})`;
+          const safeThumbnailUrl = this._thumbnailPreview.url.replaceAll('"', '\\"');
+          this._refs.thumbPreview.style.backgroundImage = `url("${safeThumbnailUrl}")`;
           this._refs.thumbPreview.style.backgroundPosition = `-${position.x}px -${position.y}px`;
           this._refs.thumbPreview.style.width = `${this._thumbnailPreview.width}px`;
           this._refs.thumbPreview.style.height = `${this._thumbnailPreview.height}px`;
@@ -1914,90 +1788,14 @@ export class WPlayer {
 
   private _bindSlider(
     element: HTMLElement,
-    {
-      onStart,
-      onMove,
-      onEnd,
-      onKey,
-    }: {
+    options: {
       onStart: (clientX: number) => boolean | void;
       onMove: (clientX: number) => void;
       onEnd: (clientX: number) => void;
       onKey?: (event: KeyboardEvent) => void;
     },
   ): void {
-    let dragging = false;
-    let activePointerId: number | null = null;
-
-    const start = (clientX: number): void => {
-      const shouldStart = onStart(clientX);
-      dragging = shouldStart !== false;
-    };
-
-    const move = (clientX: number): void => {
-      if (dragging) {
-        onMove(clientX);
-      }
-    };
-
-    const end = (clientX: number): void => {
-      if (!dragging) {
-        return;
-      }
-
-      dragging = false;
-      onEnd(clientX);
-    };
-
-    const handlePointerDown = (event: PointerEvent): void => {
-      event.preventDefault();
-      event.stopPropagation();
-      activePointerId = event.pointerId;
-      element.setPointerCapture?.(event.pointerId);
-      start(event.clientX);
-    };
-
-    const isActivePointer = (event: PointerEvent): boolean =>
-      activePointerId === null || event.pointerId === activePointerId;
-
-    const handlePointerMove = (event: PointerEvent): void => {
-      if (!isActivePointer(event)) {
-        return;
-      }
-
-      if (dragging) {
-        event.preventDefault();
-      }
-
-      move(event.clientX);
-    };
-
-    const handlePointerEnd = (event: PointerEvent): void => {
-      if (!isActivePointer(event)) {
-        return;
-      }
-
-      end(event.clientX);
-      element.releasePointerCapture?.(event.pointerId);
-      activePointerId = null;
-    };
-
-    element.addEventListener("pointerdown", handlePointerDown);
-    document.addEventListener("pointermove", handlePointerMove);
-    document.addEventListener("pointerup", handlePointerEnd);
-    document.addEventListener("pointercancel", handlePointerEnd);
-
-    this._cleanups.push(() => {
-      element.removeEventListener("pointerdown", handlePointerDown);
-      document.removeEventListener("pointermove", handlePointerMove);
-      document.removeEventListener("pointerup", handlePointerEnd);
-      document.removeEventListener("pointercancel", handlePointerEnd);
-    });
-
-    if (onKey) {
-      element.addEventListener("keydown", onKey as EventListener);
-      this._cleanups.push(() => element.removeEventListener("keydown", onKey as EventListener));
-    }
+    this._cleanups.push(bindSlider(element, options));
   }
 
   private _calcVolume(clientX: number): number {
@@ -2196,11 +1994,7 @@ export class WPlayer {
   }
 
   private _getSettingsFocusableItems(): HTMLElement[] {
-    return Array.from(
-      this._refs.settingsMenu.querySelectorAll<HTMLElement>(
-        'button:not([disabled]), [href], [tabindex]:not([tabindex="-1"])',
-      ),
-    );
+    return getSettingsFocusableItems(this._refs.settingsMenu);
   }
 
   private _focusSettingsItem(index: number): void {
@@ -2218,34 +2012,15 @@ export class WPlayer {
   }
 
   private _getSettingsFocusRestoreSelector(element: HTMLElement | null): string | null {
-    if (!element?.dataset.action) {
-      return null;
-    }
-
-    switch (element.dataset.action) {
-      case "closeSettings":
-      case "settingsBack":
-      case "setQualityAuto":
-        return `[data-action="${element.dataset.action}"]`;
-      case "settingsView":
-        return `[data-action="settingsView"][data-view="${element.dataset.view ?? ""}"]`;
-      case "setQuality":
-        return `[data-action="setQuality"][data-quality="${element.dataset.quality ?? ""}"]`;
-      case "setSpeed":
-        return `[data-action="setSpeed"][data-speed="${element.dataset.speed ?? ""}"]`;
-      case "setSubtitle":
-        return `[data-action="setSubtitle"][data-lang="${element.dataset.lang ?? ""}"]`;
-      case "setAudio":
-        return `[data-action="setAudio"][data-track-id="${element.dataset.trackId ?? ""}"]`;
-      default:
-        return null;
-    }
+    return getSettingsFocusRestoreSelector(element);
   }
 
   private _handleSettingsMenuKeyDown(event: KeyboardEvent): void {
     if (!this._isSettingsOpen) {
       return;
     }
+
+    event.stopPropagation();
 
     const items = this._getSettingsFocusableItems();
     if (items.length === 0) {
@@ -3079,37 +2854,15 @@ export class WPlayer {
   }
 
   private _buildQualitySourcePool(): PlayerSource {
-    if (typeof this._src === "string") {
-      return this._src;
-    }
-
-    if (this._config.quality.options.length === 0) {
-      return this._src;
-    }
-
-    const allowedQualities = new Set(this._config.quality.options);
-    const filteredSources = this._src.filter((source) => allowedQualities.has(source.quality));
-    return filteredSources.length > 0 ? filteredSources : this._src;
+    return buildQualitySourcePool(this._src, this._config.quality.options);
   }
 
   private _resolveAvailableQuality(requestedQuality: number | null): number | null {
-    if (this._availableQualities.length === 0) {
-      return null;
-    }
-
-    if (requestedQuality === null) {
-      return null;
-    }
-
-    if (requestedQuality !== null && this._availableQualities.includes(requestedQuality)) {
-      return requestedQuality;
-    }
-
-    if (this._availableQualities.includes(this._config.quality.fallbackQuality)) {
-      return this._config.quality.fallbackQuality;
-    }
-
-    return this._availableQualities[0] ?? null;
+    return resolveAvailableQuality(
+      this._availableQualities,
+      requestedQuality,
+      this._config.quality.fallbackQuality,
+    );
   }
 
   private _resolveForcedQuality(): number | null {
@@ -3139,7 +2892,7 @@ export class WPlayer {
   }
 
   private _hasFiniteDuration(duration = this._state.duration): boolean {
-    return Number.isFinite(duration) && duration > 0;
+    return hasFiniteDuration(duration);
   }
 
   private _canSeekWithinMedia(): boolean {
@@ -3150,16 +2903,7 @@ export class WPlayer {
   }
 
   private _getProgressPercentageForTime(time: number): number {
-    const seekableRange = this._getSeekableRange();
-    if (seekableRange && seekableRange.end > seekableRange.start) {
-      return clamp(
-        ((time - seekableRange.start) / (seekableRange.end - seekableRange.start)) * 100,
-        0,
-        100,
-      );
-    }
-
-    return this._hasFiniteDuration() ? clamp((time / this._state.duration) * 100, 0, 100) : 0;
+    return getProgressPercentageForTime(this._video, this._state.duration, time);
   }
 
   private _isMobileViewport(): boolean {
@@ -3171,49 +2915,19 @@ export class WPlayer {
   }
 
   private _getControlVisibilityBreakpoint(): ControlVisibilityBreakpoint {
-    const width = this._container.clientWidth || window.innerWidth;
-    if (width >= 1280) {
-      return "xl";
-    }
-    if (width >= 960) {
-      return "lg";
-    }
-    if (width >= 640) {
-      return "md";
-    }
-    if (width >= 400) {
-      return "sm";
-    }
-    return "base";
+    return getControlVisibilityBreakpoint(this._container.clientWidth || window.innerWidth);
   }
 
   private _isControlVisible(
     key: ControlVisibilityKey,
     currentBreakpoint = this._getControlVisibilityBreakpoint(),
   ): boolean {
-    const rule = this._config.controls.visibility[key];
-    if (!rule) {
-      return true;
-    }
-
-    const breakpointOrder: ControlVisibilityBreakpoint[] = ["base", "sm", "md", "lg", "xl"];
-    const hasBreakpointRule = breakpointOrder.some((breakpoint) => rule[breakpoint] !== undefined);
-    if (hasBreakpointRule) {
-      let resolved = rule.base;
-      for (const breakpoint of breakpointOrder) {
-        if (breakpointOrder.indexOf(breakpoint) > breakpointOrder.indexOf(currentBreakpoint)) {
-          break;
-        }
-        if (rule[breakpoint] !== undefined) {
-          resolved = rule[breakpoint];
-        }
-      }
-
-      return resolved ?? true;
-    }
-
-    const isMobile = this._isMobileViewport();
-    return isMobile ? (rule.mobile ?? true) : (rule.desktop ?? true);
+    return isControlVisible(
+      this._config.controls.visibility,
+      key,
+      currentBreakpoint,
+      this._isMobileViewport(),
+    );
   }
 
   private _getControlVisibilityState(): Record<ControlVisibilityKey, boolean> & {
@@ -3359,57 +3073,11 @@ export class WPlayer {
   }
 
   private _findCueIndexAtTime(currentTime: number): number {
-    let low = 0;
-    let high = this._subtitleCues.length - 1;
-
-    while (low <= high) {
-      const middle = Math.floor((low + high) / 2);
-      const cue = this._subtitleCues[middle];
-      if (!cue) {
-        break;
-      }
-
-      if (currentTime < cue.startTime) {
-        high = middle - 1;
-        continue;
-      }
-
-      if (currentTime > cue.endTime) {
-        low = middle + 1;
-        continue;
-      }
-
-      return middle;
-    }
-
-    return -1;
+    return findCueIndexAtTime(this._subtitleCues, currentTime);
   }
 
   private _findChapterIndexAtTime(currentTime: number): number {
-    let low = 0;
-    let high = this._chapters.length - 1;
-
-    while (low <= high) {
-      const middle = Math.floor((low + high) / 2);
-      const chapter = this._chapters[middle];
-      if (!chapter) {
-        break;
-      }
-
-      if (currentTime < chapter.startTime) {
-        high = middle - 1;
-        continue;
-      }
-
-      if (currentTime >= chapter.endTime) {
-        low = middle + 1;
-        continue;
-      }
-
-      return middle;
-    }
-
-    return -1;
+    return findChapterIndexAtTime(this._chapters, currentTime);
   }
 
   private _canUseFullscreen(): boolean {
@@ -3562,110 +3230,17 @@ export class WPlayer {
       subtitles: this._config.captions.enabled ? this._subtitles : [],
       audioTracks: this._getAudioTracksForUI(),
       t: this._t,
-      formatNumber: (value) => this._formatNumber(value),
       formatPlaybackRate: (value) => this._formatPlaybackRate(value),
       formatQualityValue: (value) => this._formatQualityValue(value),
     };
   }
 
-  private _getSettingsStructureSignature(
-    context: Parameters<typeof renderSettingsTemplate>[0],
-  ): string {
-    return [
-      context.view,
-      context.allowAutoQuality ? "auto" : "manual",
-      context.availableQualities.join(","),
-      context.speedOptions.join(","),
-      context.subtitles.map((track) => `${track.srcLang}:${track.label}`).join("|"),
-      context.audioTracks.map((track) => `${track.id}:${track.label}`).join("|"),
-    ].join("::");
+  private _getSettingsStructureSignature(context: SettingsRenderContext): string {
+    return getSettingsStructureSignature(context);
   }
 
-  private _setSettingsSummaryValue(
-    key: "quality" | "speed" | "subtitles" | "audio",
-    value: string,
-  ): boolean {
-    const element = this._refs.settingsMenu.querySelector<HTMLElement>(
-      `[data-setting-summary="${key}"]`,
-    );
-    if (!element) {
-      return false;
-    }
-
-    if (element.textContent !== value) {
-      element.textContent = value;
-    }
-
-    return true;
-  }
-
-  private _patchSettingsOptionGroup(
-    group: "quality" | "speed" | "subtitles" | "audio",
-    activeValue: string,
-  ): boolean {
-    const items = this._refs.settingsMenu.querySelectorAll<HTMLElement>(
-      `[data-setting-option-group="${group}"]`,
-    );
-    if (items.length === 0) {
-      return false;
-    }
-
-    for (const item of items) {
-      const isActive = (item.dataset.settingOptionValue ?? "") === activeValue;
-      item.classList.toggle("wplyr-active", isActive);
-      item.setAttribute("aria-checked", String(isActive));
-    }
-
-    return true;
-  }
-
-  private _patchSettings(context: Parameters<typeof renderSettingsTemplate>[0]): boolean {
-    switch (context.view) {
-      case "main": {
-        const qualityPatched =
-          context.availableQualities.length === 0 ||
-          this._setSettingsSummaryValue(
-            "quality",
-            context.state.currentQuality
-              ? getQualityLabel(context.state.currentQuality, context.formatQualityValue)
-              : this._t("settings.auto"),
-          );
-        const speedPatched = this._setSettingsSummaryValue(
-          "speed",
-          context.formatPlaybackRate(context.state.playbackRate),
-        );
-        const subtitlePatched =
-          context.subtitles.length === 0 ||
-          this._setSettingsSummaryValue(
-            "subtitles",
-            context.state.currentSubtitle
-              ? (context.subtitles.find((track) => track.srcLang === context.state.currentSubtitle)
-                  ?.label ?? this._t("settings.enabled"))
-              : this._t("settings.off"),
-          );
-        const audioPatched =
-          context.audioTracks.length <= 1 ||
-          this._setSettingsSummaryValue(
-            "audio",
-            context.audioTracks.find((track) => track.id === context.state.currentAudioTrack)
-              ?.label ?? this._t("settings.default"),
-          );
-        return qualityPatched && speedPatched && subtitlePatched && audioPatched;
-      }
-      case "quality":
-        return this._patchSettingsOptionGroup(
-          "quality",
-          context.state.currentQuality === null ? "auto" : String(context.state.currentQuality),
-        );
-      case "speed":
-        return this._patchSettingsOptionGroup("speed", String(context.state.playbackRate));
-      case "subtitles":
-        return this._patchSettingsOptionGroup("subtitles", context.state.currentSubtitle ?? "off");
-      case "audio":
-        return this._patchSettingsOptionGroup("audio", context.state.currentAudioTrack ?? "");
-      default:
-        return false;
-    }
+  private _patchSettings(context: SettingsRenderContext): boolean {
+    return patchSettingsMenu(this._refs.settingsMenu, context);
   }
 
   private _renderSettings(): void {
@@ -4305,30 +3880,14 @@ export class WPlayer {
   }
 
   private _initDataSaver(): void {
-    const connectionNavigator = navigator as NavigatorWithConnection;
-    const connection =
-      connectionNavigator.connection ??
-      connectionNavigator.mozConnection ??
-      connectionNavigator.webkitConnection;
-
-    if (
-      connection &&
-      (connection.saveData ||
-        connection.effectiveType === "slow-2g" ||
-        connection.effectiveType === "2g")
-    ) {
+    if (isDataSaverEnabled()) {
       this._config.behavior.preload = "none";
       this._autoPlay = false;
     }
   }
 
   private _readPersistedState(): PersistedPlayerState {
-    try {
-      const saved = localStorage.getItem(this._getPersistedStateKey());
-      return saved ? (JSON.parse(saved) as PersistedPlayerState) : {};
-    } catch {
-      return {};
-    }
+    return readPersistedState(this._getPersistedStateKey());
   }
 
   private _scheduleStateSave(): void {
@@ -4358,22 +3917,18 @@ export class WPlayer {
   }
 
   private _saveState(): void {
-    try {
-      const nextState: PersistedPlayerState = {};
-      if (this._config.persistence.muted) {
-        nextState.muted = this._video.muted;
-      }
-      if (this._config.persistence.volume) {
-        nextState.volume = this._video.volume;
-      }
-      if (this._shouldPersistSpeed()) {
-        nextState.speed = this._video.playbackRate;
-      }
-
-      localStorage.setItem(this._getPersistedStateKey(), JSON.stringify(nextState));
-    } catch {
-      // Ignore storage failures in private mode or restricted environments.
+    const nextState: PersistedPlayerState = {};
+    if (this._config.persistence.muted) {
+      nextState.muted = this._video.muted;
     }
+    if (this._config.persistence.volume) {
+      nextState.volume = this._video.volume;
+    }
+    if (this._shouldPersistSpeed()) {
+      nextState.speed = this._video.playbackRate;
+    }
+
+    writePersistedState(this._getPersistedStateKey(), nextState);
   }
 
   private _setupMediaSession(): void {
@@ -4478,31 +4033,11 @@ export class WPlayer {
   }
 
   private _getNativeAudioTracks(): NativeAudioTrack[] {
-    const video = this._video as VideoWithPlatformFeatures;
-    const { audioTracks } = video;
-    if (!audioTracks || audioTracks.length === 0) {
-      return [];
-    }
-
-    return Array.from({ length: audioTracks.length }, (_, index) => audioTracks[index]).filter(
-      (track): track is NativeAudioTrack => Boolean(track),
-    );
+    return getNativeAudioTracks(this._video);
   }
 
   private _findMatchingNativeAudioTrack(trackId: string | null): NativeAudioTrack | null {
-    const nativeTracks = this._getNativeAudioTracks();
-    if (trackId === null) {
-      return nativeTracks[0] ?? null;
-    }
-
-    const configuredTrack = this._audioTracks.find((track) => track.id === trackId);
-    return (
-      nativeTracks.find((track) => track.id === trackId) ??
-      nativeTracks.find((track) => track.language === trackId) ??
-      nativeTracks.find((track) => track.label === trackId) ??
-      nativeTracks.find((track) => track.label === configuredTrack?.label) ??
-      null
-    );
+    return findMatchingNativeAudioTrack(this._getNativeAudioTracks(), this._audioTracks, trackId);
   }
 
   private _applyNativeAudioTrack(trackId: string | null): string | null {
@@ -4520,15 +4055,7 @@ export class WPlayer {
       track.enabled = track === activeTrack;
     }
 
-    const configuredMatch = this._audioTracks.find(
-      (track) =>
-        track.id === activeTrack.id ||
-        track.id === activeTrack.language ||
-        track.label === activeTrack.label,
-    );
-    return (
-      configuredMatch?.id ?? activeTrack.id ?? activeTrack.language ?? activeTrack.label ?? trackId
-    );
+    return resolveNativeAudioTrackId(this._audioTracks, activeTrack, trackId);
   }
 
   private _syncNativeAudioTrackState(): void {
@@ -4543,15 +4070,7 @@ export class WPlayer {
     }
 
     const activeTrack = nativeTracks.find((track) => track.enabled) ?? nativeTracks[0];
-    const configuredMatch = this._audioTracks.find(
-      (track) =>
-        track.id === activeTrack?.id ||
-        track.id === activeTrack?.language ||
-        track.label === activeTrack?.label,
-    );
-    this._setCurrentAudioTrack(
-      configuredMatch?.id ?? activeTrack?.id ?? activeTrack?.language ?? activeTrack?.label ?? null,
-    );
+    this._setCurrentAudioTrack(resolveNativeAudioTrackId(this._audioTracks, activeTrack));
 
     if (this._isSettingsOpen) {
       this._renderSettings();
@@ -4559,33 +4078,11 @@ export class WPlayer {
   }
 
   private _getAudioTracksForUI(): AudioTrack[] {
-    const hlsAudioTracks = this._getHlsAudioTracks();
-    if (hlsAudioTracks.length > 1) {
-      if (this._audioTracks.length > 0) {
-        return this._audioTracks;
-      }
-
-      return hlsAudioTracks.map((track, index) => ({
-        id: String(track.id),
-        label: track.name || track.lang || `Track ${index + 1}`,
-        default: track.default,
-      }));
-    }
-
-    const nativeTracks = this._getNativeAudioTracks();
-    if (nativeTracks.length <= 1) {
-      return [];
-    }
-
-    if (this._audioTracks.length > 0) {
-      return this._audioTracks;
-    }
-
-    return nativeTracks.map((track, index) => ({
-      id: track.id ?? track.language ?? String(index),
-      label: track.label ?? track.language ?? `Track ${index + 1}`,
-      default: track.enabled,
-    }));
+    return getAudioTracksForUI(
+      this._getHlsAudioTracks(),
+      this._getNativeAudioTracks(),
+      this._audioTracks,
+    );
   }
 
   public destroy(): void {

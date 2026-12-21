@@ -148,24 +148,29 @@ export const VideoPlayer = forwardRef<WPlayer | null, VideoPlayerProps>(function
   const playerRef = useRef<WPlayer | null>(null);
   const resolvedOptions = resolvePlayerOptions(props);
   const optionsSignature = createOptionsSignature(resolvedOptions);
+  const resolvedOptionsRef = useRef(resolvedOptions);
+  const onInstanceRef = useRef(onInstance);
+
+  resolvedOptionsRef.current = resolvedOptions;
+  onInstanceRef.current = onInstance;
 
   useEffect(() => {
     if (!containerRef.current) {
       return;
     }
 
-    const player = new WPlayer(containerRef.current, stripPlayerCallbacks(resolvedOptions));
+    const player = new WPlayer(containerRef.current, stripPlayerCallbacks(resolvedOptionsRef.current));
     playerRef.current = player;
     assignPlayerRef(ref, player);
-    onInstance?.(player);
+    onInstanceRef.current?.(player);
 
     return () => {
-      onInstance?.(null);
+      onInstanceRef.current?.(null);
       assignPlayerRef(ref, null);
       player.destroy();
       playerRef.current = null;
     };
-  }, [onInstance, optionsSignature, ref, resolvedOptions]);
+  }, [optionsSignature, ref]);
 
   useEffect(() => {
     const player = playerRef.current;
@@ -175,9 +180,10 @@ export const VideoPlayer = forwardRef<WPlayer | null, VideoPlayerProps>(function
     }
 
     const cleanups: Array<() => void> = [];
+    const currentOptions = resolvedOptionsRef.current;
 
     for (const [eventName, callbackName] of CALLBACK_BINDINGS) {
-      const handler = resolvedOptions[callbackName];
+      const handler = currentOptions[callbackName];
 
       if (typeof handler !== "function") {
         continue;
@@ -220,7 +226,6 @@ export const VideoPlayer = forwardRef<WPlayer | null, VideoPlayerProps>(function
     resolvedOptions.onSpeedChange,
     resolvedOptions.onError,
     optionsSignature,
-    resolvedOptions,
   ]);
 
   return <div ref={containerRef} className={className} id={id} style={style} />;

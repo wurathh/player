@@ -282,13 +282,18 @@
   });
 
   $: if (mounted) {
-    const nextSignature = createOptionsSignature(resolvePlayerOptions());
+    if (!options && src === undefined) {
+      optionsSignature = "";
+      destroyPlayer();
+    } else {
+      const nextSignature = createOptionsSignature(resolvePlayerOptions());
 
-    if (nextSignature !== optionsSignature) {
-      optionsSignature = nextSignature;
-      recreatePlayer();
-    } else if (player) {
-      bindOptionCallbacks(player);
+      if (nextSignature !== optionsSignature) {
+        optionsSignature = nextSignature;
+        recreatePlayer();
+      } else if (player) {
+        bindOptionCallbacks(player);
+      }
     }
   }
 </script>

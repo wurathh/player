@@ -6,7 +6,6 @@ import type {
   PlayerState,
   SettingsView,
   SubtitleTrack,
-  ThumbnailPreview,
 } from "../types/player.js";
 
 type Translator = (path: string, args?: Record<string, string | number>) => string;
@@ -22,7 +21,6 @@ interface PlayerTemplateContext {
   poster?: string;
   subtitles: SubtitleTrack[];
   chapters: Chapter[];
-  thumbnailPreview?: ThumbnailPreview;
   skipTime: number;
   formatNumber: (value: number) => string;
   formatTime: (value: number) => string;
@@ -41,7 +39,6 @@ interface SettingsTemplateContext {
   subtitles: SubtitleTrack[];
   audioTracks: AudioTrack[];
   t: Translator;
-  formatNumber: (value: number) => string;
   formatPlaybackRate: (value: number) => string;
   formatQualityValue: (value: number) => string;
 }
@@ -50,7 +47,6 @@ export function renderPlayerTemplate({
   poster,
   subtitles,
   chapters,
-  thumbnailPreview,
   skipTime,
   formatNumber,
   formatTime,
@@ -146,7 +142,6 @@ export function renderSettingsTemplate({
   subtitles,
   audioTracks,
   t,
-  formatNumber,
   formatPlaybackRate,
   formatQualityValue,
 }: SettingsTemplateContext): string {
@@ -182,7 +177,7 @@ export function renderSettingsTemplate({
     const items = subtitles
       .map((track) => {
         const active = state.currentSubtitle === track.srcLang ? " wplyr-active" : "";
-        return `<button type="button" class="wplyr-settings-item${active}" data-action="setSubtitle" data-lang="${escapeAttribute(track.srcLang)}" data-setting-option-group="subtitles" data-setting-option-value="${escapeAttribute(track.srcLang)}" role="menuitemradio" aria-checked="${state.currentSubtitle === track.srcLang}">${track.label}</button>`;
+        return `<button type="button" class="wplyr-settings-item${active}" data-action="setSubtitle" data-lang="${escapeAttribute(track.srcLang)}" data-setting-option-group="subtitles" data-setting-option-value="${escapeAttribute(track.srcLang)}" role="menuitemradio" aria-checked="${state.currentSubtitle === track.srcLang}">${escapeAttribute(track.label)}</button>`;
       })
       .join("");
 
@@ -193,14 +188,14 @@ export function renderSettingsTemplate({
     return `${header(t("settings.audio"))}<div class="wplyr-settings-list" role="menu">${backButton(t("settings.audio"))}${audioTracks
       .map((track) => {
         const active = state.currentAudioTrack === track.id ? " wplyr-active" : "";
-        return `<button type="button" class="wplyr-settings-item${active}" data-action="setAudio" data-track-id="${escapeAttribute(track.id)}" data-setting-option-group="audio" data-setting-option-value="${escapeAttribute(track.id)}" role="menuitemradio" aria-checked="${state.currentAudioTrack === track.id}">${track.label}</button>`;
+        return `<button type="button" class="wplyr-settings-item${active}" data-action="setAudio" data-track-id="${escapeAttribute(track.id)}" data-setting-option-group="audio" data-setting-option-value="${escapeAttribute(track.id)}" role="menuitemradio" aria-checked="${state.currentAudioTrack === track.id}">${escapeAttribute(track.label)}</button>`;
       })
       .join("")}</div>`;
   }
 
   const audioItem =
     audioTracks.length > 1
-      ? `<button type="button" class="wplyr-settings-item" data-action="settingsView" data-view="audio" role="menuitem"><span class="wplyr-settings-item-label">${t("settings.audio")}</span><span class="wplyr-settings-item-value" data-setting-summary="audio">${audioTracks.find((track) => track.id === state.currentAudioTrack)?.label ?? t("settings.default")}</span>${Icons.chevronRight.replace("<svg", '<svg class="wplyr-settings-arrow"')}</button>`
+      ? `<button type="button" class="wplyr-settings-item" data-action="settingsView" data-view="audio" role="menuitem"><span class="wplyr-settings-item-label">${t("settings.audio")}</span><span class="wplyr-settings-item-value" data-setting-summary="audio">${escapeAttribute(audioTracks.find((track) => track.id === state.currentAudioTrack)?.label ?? t("settings.default"))}</span>${Icons.chevronRight.replace("<svg", '<svg class="wplyr-settings-arrow"')}</button>`
       : "";
 
   const qualityItem =
@@ -210,7 +205,7 @@ export function renderSettingsTemplate({
 
   const subtitleItem =
     subtitles.length > 0
-      ? `<button type="button" class="wplyr-settings-item" data-action="settingsView" data-view="subtitles" role="menuitem"><span class="wplyr-settings-item-label">${t("settings.subtitles")}</span><span class="wplyr-settings-item-value" data-setting-summary="subtitles">${state.currentSubtitle ? (subtitles.find((track) => track.srcLang === state.currentSubtitle)?.label ?? t("settings.enabled")) : t("settings.off")}</span>${Icons.chevronRight.replace("<svg", '<svg class="wplyr-settings-arrow"')}</button>`
+      ? `<button type="button" class="wplyr-settings-item" data-action="settingsView" data-view="subtitles" role="menuitem"><span class="wplyr-settings-item-label">${t("settings.subtitles")}</span><span class="wplyr-settings-item-value" data-setting-summary="subtitles">${escapeAttribute(state.currentSubtitle ? (subtitles.find((track) => track.srcLang === state.currentSubtitle)?.label ?? t("settings.enabled")) : t("settings.off"))}</span>${Icons.chevronRight.replace("<svg", '<svg class="wplyr-settings-arrow"')}</button>`
       : "";
 
   return `${header(t("controls.settings"))}<div class="wplyr-settings-list" role="menu">${qualityItem}<button type="button" class="wplyr-settings-item" data-action="settingsView" data-view="speed" role="menuitem"><span class="wplyr-settings-item-label">${t("settings.speed")}</span><span class="wplyr-settings-item-value" data-setting-summary="speed">${formatPlaybackRate(state.playbackRate)}</span>${Icons.chevronRight.replace("<svg", '<svg class="wplyr-settings-arrow"')}</button>${subtitleItem}${audioItem}</div>`;

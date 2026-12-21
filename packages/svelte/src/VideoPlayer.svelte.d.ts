@@ -1,4 +1,4 @@
-import type { SvelteComponentTyped } from "svelte";
+import type { SvelteComponent } from "svelte";
 
 import type { WPlayer, WPlayerEventMap, WPlayerOptions } from "@wurathh/player-core";
 
@@ -25,7 +25,7 @@ export type VideoPlayerEvents = {
   [K in keyof WPlayerEventMap]: CustomEvent<WPlayerEventMap[K]>;
 };
 
-export default class VideoPlayer extends SvelteComponentTyped<
+export default class VideoPlayer extends SvelteComponent<
   VideoPlayerProps,
   VideoPlayerEvents,
   {}

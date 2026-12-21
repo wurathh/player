@@ -233,7 +233,13 @@ export interface PlayerConfig {
 }
 
 export type DeepPartial<T> = {
-  [K in keyof T]?: T[K] extends Record<string, unknown> ? DeepPartial<T[K]> : T[K];
+  [K in keyof T]?: T[K] extends readonly unknown[]
+    ? T[K]
+    : T[K] extends object
+      ? string extends keyof T[K]
+        ? T[K]
+        : DeepPartial<T[K]>
+      : T[K];
 };
 
 export type PlayerConfigInput = DeepPartial<PlayerConfig>;

@@ -51,8 +51,10 @@ export function clamp(value: number, min: number, max: number): number {
 
 export function formatTime(
   seconds: number,
-  formatNumber: (value: number, options?: Intl.NumberFormatOptions) => string = (value) =>
-    String(value),
+  formatNumber: (value: number, options?: Intl.NumberFormatOptions) => string = (value, options) => {
+    const str = String(value);
+    return options?.minimumIntegerDigits ? str.padStart(options.minimumIntegerDigits, "0") : str;
+  },
 ): string {
   if (!Number.isFinite(seconds) || seconds < 0) {
     return `${formatNumber(0)}:${formatNumber(0, { minimumIntegerDigits: 2, useGrouping: false })}`;
@@ -190,7 +192,11 @@ export function getThumbnailPosition(
   preview: ThumbnailPreview,
 ): { x: number; y: number } {
   const total = preview.columns * preview.rows;
-  const index = Math.min(Math.floor((time / duration) * total), total - 1);
+  if (!Number.isFinite(duration) || duration <= 0 || total <= 0 || preview.columns <= 0) {
+    return { x: 0, y: 0 };
+  }
+
+  const index = clamp(Math.floor((time / duration) * total), 0, total - 1);
   return {
     x: (index % preview.columns) * preview.width,
     y: Math.floor(index / preview.columns) * preview.height,

@@ -218,20 +218,32 @@ self.onmessage = function(event) {
 	self.postMessage(event.data.type === "vtt" ? parseVtt(event.data.raw) : parseSrt(event.data.raw));
 };`;
 
-  const blob = new Blob([workerSource], { type: "application/javascript" });
-  const workerUrl = URL.createObjectURL(blob);
-  const worker = new Worker(workerUrl);
+  let workerUrl: string | null = null;
+  let worker: Worker;
+
+  try {
+    const blob = new Blob([workerSource], { type: "application/javascript" });
+    workerUrl = URL.createObjectURL(blob);
+    worker = new Worker(workerUrl);
+  } catch {
+    if (workerUrl) {
+      URL.revokeObjectURL(workerUrl);
+    }
+    return type === "vtt" ? parseVtt(raw) : parseSrt(raw);
+  }
+
+  const resolvedWorkerUrl = workerUrl;
 
   return await new Promise<SubtitleCue[]>((resolve, reject) => {
     worker.onmessage = (event: MessageEvent<SubtitleCue[]>) => {
       resolve(event.data);
       worker.terminate();
-      URL.revokeObjectURL(workerUrl);
+      URL.revokeObjectURL(resolvedWorkerUrl);
     };
     worker.onerror = (event) => {
       reject(event.error ?? new Error("Subtitle parsing worker failed"));
       worker.terminate();
-      URL.revokeObjectURL(workerUrl);
+      URL.revokeObjectURL(resolvedWorkerUrl);
     };
     worker.postMessage({ type, raw });
   });
